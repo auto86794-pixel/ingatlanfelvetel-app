@@ -1,4 +1,4 @@
-# Ingatlanfelvétel 06 – egységes összegzés és PDF
+# Ingatlanfelvétel app – Neonra váltás
 
 ## Frissítés Windows alatt
 A csomag ingatlanfelvetel-app mappájának tartalmát másold az F:\ingatlanfelvetel-app projektbe felülírással. Ne töröld a .git mappát. Új függőségek is vannak, ezért:
@@ -12,21 +12,19 @@ npm run build
 
 Sikeres ellenőrzés után Git → Vercel. A megszokott dev indítás: npm run dev, majd http://localhost:3000.
 
-## Új, külön Supabase projekt
-Név: ingatlanfelvetel. Régió: Frankfurt. Projektazonosító: axwszwjfbinregsydtqg.
-A táblát, privát fájltárat, verzióellenőrzött mentést és tulajdonosi hozzáférési szabályokat már létrehoztuk. A database/04-cloud.sql a telepített séma dokumentációja: ezen a projekten ne futtasd újra.
-A program kizárólag a nyilvános publishable kulcsot tartalmazza, nincs benne admin vagy service-role kulcs. Külön Vercel env beállítás nem szükséges ehhez a csomaghoz.
+## Külön Neon-projekt
+Név: `Ingatlanfelvetel`. Régió: Frankfurt. Projektazonosító: `icy-surf-10589921`. Adatbázis: `ingatlanfelvetel`. A Neon Auth és a Data API működik; a `public.intake_records` tábla, a felhasználónkénti RLS-szabályok és a verzióütközést kezelő `save_intake` RPC már létrejött.
 
-## Egyszeri e-mail-beállítás, saját fiók létrehozása előtt
-Supabase Dashboard → ingatlanfelvetel → Authentication → URL Configuration.
-Site URL: https://ingatlanfelvetel-app.vercel.app
-Redirect URLs:
-- https://ingatlanfelvetel-app.vercel.app
-- https://ingatlanfelvetel-app.vercel.app/?recovery=1
-- http://localhost:3000
-- http://localhost:3000/?recovery=1
+A böngészős adatlapokat JSONB-rekordként menti az adatbázisba. A fotók és aláírások a rekord részei; a régi Supabase Storage-t az új szinkron nem használja. A `database/04-cloud.sql` a Neonban telepített séma forrása. Ne futtasd újra már telepített adatbázison.
 
-Az e-mail/jelszó szolgáltató maradjon engedélyezve. Az e-mail-megerősítés maradhat bekapcsolva. Másik saját domain használatakor a Site URL-t és a visszatérési címeket is frissítsd.
+Az app a Neon publikus, jelszó nélküli végpontját használja. Nincs benne adatbázis-jelszó vagy Neon management kulcs; a Vercelben nem kell új környezeti változót beállítani.
+
+## Fiókok és jelszó-helyreállítás
+Az új Neon Auth külön felhasználói fiókokat kezel. A Supabase-ben regisztrált jelszavak nem vihetők át; az app új fiókot kér. A Neon Auth engedélyezett visszatérési címei között szerepel az `https://ingatlanadatlap.hu`, az app Vercel-címe és a `http://localhost:3000`.
+
+A regisztráció után a fiókkal azonnal be lehet lépni. Elfelejtett jelszó esetén az e-mailből nyíló hivatkozás után adható meg az új jelszó.
+
+A `www.ingatlanadatlap.hu` cím a Vercelben az elsődleges domainre irányít át. A `https://ingatlanadatlap.hu/sitemap.xml` oldaltérkép csak az alkalmazás főoldalát tartalmazza; a `www` címet add meg kanonikusként ne használd.
 
 A Fiók és felhős mentés résznél add meg a saját e-mail-címedet és legalább 8 karakteres jelszavadat, majd Fiók létrehozása. Erősítsd meg az e-mailt, és lépj be. A jelszavadat ne küldd el chatben. Az Elfelejtett jelszó gomb e-mailt kér; a levélből visszatérve adható meg az új jelszó.
 
@@ -35,7 +33,7 @@ A Fiók és felhős mentés résznél add meg a saját e-mail-címedet és legal
 - Minden fiók saját, külön helyi adatbázist kap ezen a készüléken.
 - A mentés először helyben történik. A Szinkronizálás gomb tölti fel a változásokat, és tölti le a másik készülék felvételeit. Nincs automatikus felhős szinkron ebben a verzióban.
 - A mentett listában látszik: csak helyi, felhős mentésre vár, illetve felhőben is mentve.
-- A képek és aláírás a privát fájltárban, az adatlap részeként mentődnek. Közvetlen nyilvános fájllink nincs.
+- A képek és aláírás az adatlap JSONB-rekordjában mentődnek; fájltárba nem kerülnek.
 - Kilépés a helyi módban nyitja újra az appot. A fiók helyi adatai ezen a készüléken maradnak; a kilépés nem készüléktörlés vagy helyi titkosítás.
 - Lejárt munkamenettel offline folytatható a helyi munka; felhős mentéshez újra belépés kellhet.
 
@@ -55,9 +53,7 @@ Internet mellett várd meg az Offline használatra kész jelzést. A teljes app,
 A build a saját forrásból állítja elő a public/offline-* és public/sw.js fájlokat. Ezek generáltak; a Gitbe nem kerülnek. A scripts mappát is másold át.
 
 ## Ellenőrzés és határok
-A build és a működési tesztek sikeresek. Automatizált teszt: offline csomag .next nélküli mappában; feltöltés és letöltés szimulált felhővel; konfliktusmegőrzés; hálózati hiba utáni újrapróbálás; másik fiók kizárása. A valódi adatbázison, visszagörgetett teszttranzakcióban: saját olvasás, idegen olvasás/írás tiltása, verzióütközés tiltása és idempotens mentés. A biztonsági advisor nem jelzett hibát.
-Böngészőben ellenőrizve a frissítési folyamat, a fiókpanel megjelenése és a régi helyi felvételek megőrzése. Valódi e-mailes regisztrációt, belépést és két fizikai készülék közötti átvitelt a saját fiókoddal, az URL-beállítás után kell kipróbálni. Nem történt valódi ügyféladat-feltöltés.
-A privát tárhely minden mentésből új verziót őriz meg; régi verziók automatikus törlése nincs. A helyi export továbbra is ajánlott biztonsági másolat.
+Az adatbázis- és appmigráció forrása frissítve lett; a valódi regisztrációt, belépést, helyreállító e-mailt és két készülék közötti szinkront a Vercel-élesítés után még ki kell próbálni. A korábbi Supabase-fiókok és az ott lévő felhős rekordok automatikusan nem kerülnek át. Helyi adatlap export/importtal vihető át.
 
 ## 05 – Közvetítői díj
 Az Ingatlan (2.) lépésben, az irányár alatti Közvetítői díj részben adható meg a százalék. Például 2,5 és 2.5 egyaránt elfogadott. Díjmód: Bruttó díj / Nettó díj + áfa / Áfamentes díj. Nettó módnál külön megadandó az alkalmazott áfa százaléka; nincs automatikusan rögzített áfamérték. Az opcionális minimumdíjat ugyanabban a nettó/bruttó/áfamentes módban kell megadni. A számítás az irányárból készül, egész forintra kerekítve. A nettó díj és az áfa külön kerekített összege adja a bruttó összeget. Nem tényleges eladási áron alapuló jutalékelszámolás.
